@@ -10,6 +10,7 @@
 #include <thread>
 #include <chrono>
 #include <sys/sysctl.h>
+#include "shared/icons.h"
 
 using namespace fbx::xkit;
 using namespace fbx::shared;
@@ -102,7 +103,7 @@ int main() {
         warn->setColor({1.0f, 0.62f, 0.2f, 1.0f});
 
         auto btn = std::make_shared<ButtonWidget>(
-            std::make_shared<TextWidget>("Get Started  →", 22.0f),
+            std::make_shared<TextWidget>("Get Started  " ICON_ARROW_RIGHT, 22.0f),
             [=]() {
                 page_welcome->setVisibility(false);
                 page_disk->setVisibility(true);
@@ -159,7 +160,7 @@ int main() {
         page_disk->addChild(std::make_shared<Spacer>(1, 28));
 
         auto next = std::make_shared<ButtonWidget>(
-            std::make_shared<TextWidget>("Next  →", 20.0f),
+            std::make_shared<TextWidget>("Next  " ICON_ARROW_RIGHT, 20.0f),
             [=]() {
                 page_disk->setVisibility(false);
                 page_user->setVisibility(true);
