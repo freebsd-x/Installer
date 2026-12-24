@@ -80,7 +80,7 @@ int main() {
 
     for (auto& p : {page_welcome, page_disk, page_user, page_progress, page_done}) {
         p->setPadding(40);
-        p->setBackgroundColor({0.10f, 0.10f, 0.14f, 1.0f});
+        p->setBackgroundColor(ThemeRole::Background);
         p->setFixedSize(800, 600);
         p->setAlignment(Alignment::Center);
     }
@@ -94,21 +94,21 @@ int main() {
     // ================================================================
     {
         auto h = std::make_shared<TextWidget>("Welcome to FreeBSD-X", 44.0f);
-        h->setColor({1.0f, 1.0f, 1.0f, 1.0f});
+        h->setColor(ThemeRole::Text);
         auto sub = std::make_shared<TextWidget>(
-            "This wizard will install FreeBSD-X on your computer.", 18.0f);
-        sub->setColor({0.72f, 0.72f, 0.72f, 1.0f});
+            "This wizard will install FreeBSD-X on your computer.", textSize(TextRole::Title));
+        sub->setColor(ThemeRole::TextSecondary);
         auto warn = std::make_shared<TextWidget>(
-            "All data on the selected disk will be erased.", 15.0f);
-        warn->setColor({1.0f, 0.62f, 0.2f, 1.0f});
+            "All data on the selected disk will be erased.", textSize(TextRole::Subtitle));
+        warn->setColor(ThemeRole::Warning);
 
         auto btn = std::make_shared<ButtonWidget>(
-            std::make_shared<TextWidget>("Get Started  " ICON_ARROW_RIGHT, 22.0f),
+            std::make_shared<TextWidget>("Get Started  " ICON_ARROW_RIGHT, textSize(TextRole::LargeTitle)),
             [=]() {
                 page_welcome->setVisibility(false);
                 page_disk->setVisibility(true);
             });
-        btn->setBackgroundColor({0.18f, 0.48f, 0.88f, 1.0f});
+        btn->setBackgroundColor(ThemeRole::AccentFill);
         btn->setPadding(16);
 
         page_welcome->addChild(h);
@@ -125,14 +125,14 @@ int main() {
     // ================================================================
     {
         auto h = std::make_shared<TextWidget>("Select Destination Disk", 34.0f);
-        h->setColor({1.0f, 1.0f, 1.0f, 1.0f});
+        h->setColor(ThemeRole::Text);
         auto sub = std::make_shared<TextWidget>(
-            "The selected disk will be completely erased.", 15.0f);
-        sub->setColor({0.72f, 0.72f, 0.72f, 1.0f});
+            "The selected disk will be completely erased.", textSize(TextRole::Subtitle));
+        sub->setColor(ThemeRole::TextSecondary);
 
         auto selected_label = std::make_shared<TextWidget>(
-            "Selected:  " + *selected_disk, 16.0f);
-        selected_label->setColor({0.4f, 0.88f, 0.5f, 1.0f});
+            "Selected:  " + *selected_disk, textSize(TextRole::Subtitle));
+        selected_label->setColor(ThemeRole::Success);
 
         page_disk->addChild(h);
         page_disk->addChild(std::make_shared<Spacer>(1, 12));
@@ -141,10 +141,10 @@ int main() {
 
         for (const auto& disk : available_disks) {
             auto row = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{
-                std::make_shared<TextWidget>(disk, 20.0f)
+                std::make_shared<TextWidget>(disk, textSize(TextRole::Title))
             });
             row->setPadding(14);
-            row->setBackgroundColor({0.18f, 0.18f, 0.24f, 1.0f});
+            row->setBackgroundColor(ThemeRole::SurfaceRaised);
 
             auto btn = std::make_shared<ButtonWidget>(row,
                 [=, d = disk]() {
@@ -160,12 +160,12 @@ int main() {
         page_disk->addChild(std::make_shared<Spacer>(1, 28));
 
         auto next = std::make_shared<ButtonWidget>(
-            std::make_shared<TextWidget>("Next  " ICON_ARROW_RIGHT, 20.0f),
+            std::make_shared<TextWidget>("Next  " ICON_ARROW_RIGHT, textSize(TextRole::Title)),
             [=]() {
                 page_disk->setVisibility(false);
                 page_user->setVisibility(true);
             });
-        next->setBackgroundColor({0.18f, 0.48f, 0.88f, 1.0f});
+        next->setBackgroundColor(ThemeRole::AccentFill);
         next->setPadding(14);
         page_disk->addChild(next);
     }
@@ -174,22 +174,22 @@ int main() {
     // Page 3 — User Configuration
     // ================================================================
     // Declare status_text here so the install button lambda can capture it
-    auto status_text = std::make_shared<TextWidget>("Preparing...", 20.0f);
-    status_text->setColor({0.85f, 0.85f, 0.85f, 1.0f});
+    auto status_text = std::make_shared<TextWidget>("Preparing...", textSize(TextRole::Title));
+    status_text->setColor(ThemeRole::Text);
     {
         auto h = std::make_shared<TextWidget>("Create User Account", 34.0f);
-        h->setColor({1.0f, 1.0f, 1.0f, 1.0f});
+        h->setColor(ThemeRole::Text);
 
-        auto lbl_u = std::make_shared<TextWidget>("Username", 16.0f);
-        lbl_u->setColor({0.72f, 0.72f, 0.72f, 1.0f});
+        auto lbl_u = std::make_shared<TextWidget>("Username", textSize(TextRole::Subtitle));
+        lbl_u->setColor(ThemeRole::TextSecondary);
         auto inp_u = std::make_shared<TextInputWidget>("freebsd");
         inp_u->setFixedSize(400, 44);
         inp_u->setOnChanged([cfg_username](const std::string& v) {
             if (!v.empty()) *cfg_username = v;
         });
 
-        auto lbl_h = std::make_shared<TextWidget>("Hostname", 16.0f);
-        lbl_h->setColor({0.72f, 0.72f, 0.72f, 1.0f});
+        auto lbl_h = std::make_shared<TextWidget>("Hostname", textSize(TextRole::Subtitle));
+        lbl_h->setColor(ThemeRole::TextSecondary);
         auto inp_h = std::make_shared<TextInputWidget>("freebsd-x");
         inp_h->setFixedSize(400, 44);
         inp_h->setOnChanged([cfg_hostname](const std::string& v) {
@@ -197,12 +197,12 @@ int main() {
         });
 
         auto note = std::make_shared<TextWidget>(
-            "The root password will match the username during install.", 13.0f);
-        note->setColor({0.55f, 0.55f, 0.55f, 1.0f});
+            "The root password will match the username during install.", textSize(TextRole::Body));
+        note->setColor(ThemeRole::TextSecondary);
 
         // Install button — destructive, shown in red
         auto btn_install = std::make_shared<ButtonWidget>(
-            std::make_shared<TextWidget>("Install FreeBSD-X", 22.0f),
+            std::make_shared<TextWidget>("Install FreeBSD-X", textSize(TextRole::LargeTitle)),
             [=]() {
                 page_user->setVisibility(false);
                 page_progress->setVisibility(true);
@@ -252,7 +252,7 @@ int main() {
                     page_done->setVisibility(true);
                 }).detach();
             });
-        btn_install->setBackgroundColor({0.75f, 0.18f, 0.18f, 1.0f});
+        btn_install->setBackgroundColor(ThemeRole::DangerFill);
         btn_install->setPadding(16);
 
         page_user->addChild(h);
@@ -275,10 +275,10 @@ int main() {
     // ================================================================
     {
         auto h = std::make_shared<TextWidget>("Installing...", 34.0f);
-        h->setColor({1.0f, 1.0f, 1.0f, 1.0f});
+        h->setColor(ThemeRole::Text);
         auto sub = std::make_shared<TextWidget>(
-            "Do not power off your computer.", 15.0f);
-        sub->setColor({0.6f, 0.6f, 0.6f, 1.0f});
+            "Do not power off your computer.", textSize(TextRole::Subtitle));
+        sub->setColor(ThemeRole::TextSecondary);
 
         page_progress->addChild(h);
         page_progress->addChild(std::make_shared<Spacer>(1, 40));
@@ -292,16 +292,16 @@ int main() {
     // ================================================================
     {
         auto h = std::make_shared<TextWidget>("Installation Complete", 44.0f);
-        h->setColor({1.0f, 1.0f, 1.0f, 1.0f});
+        h->setColor(ThemeRole::Text);
         auto sub = std::make_shared<TextWidget>(
-            "FreeBSD-X has been installed successfully.", 20.0f);
-        sub->setColor({0.72f, 0.72f, 0.72f, 1.0f});
+            "FreeBSD-X has been installed successfully.", textSize(TextRole::Title));
+        sub->setColor(ThemeRole::TextSecondary);
         auto note = std::make_shared<TextWidget>(
-            "Remove the installation media before rebooting.", 15.0f);
-        note->setColor({0.55f, 0.55f, 0.55f, 1.0f});
+            "Remove the installation media before rebooting.", textSize(TextRole::Subtitle));
+        note->setColor(ThemeRole::TextSecondary);
 
         auto btn_reboot = std::make_shared<ButtonWidget>(
-            std::make_shared<TextWidget>("Reboot Now", 22.0f),
+            std::make_shared<TextWidget>("Reboot Now", textSize(TextRole::LargeTitle)),
             []() {
                 if (g_xbus) {
                     // System opcode 0x02 = Shutdown — the server triggers reboot
@@ -310,7 +310,7 @@ int main() {
                                  [](const XBusMessage&) {});
                 }
             });
-        btn_reboot->setBackgroundColor({0.18f, 0.48f, 0.88f, 1.0f});
+        btn_reboot->setBackgroundColor(ThemeRole::AccentFill);
         btn_reboot->setPadding(16);
 
         page_done->addChild(h);
