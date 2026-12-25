@@ -94,6 +94,7 @@ public:
             words_[i] = std::string(std::istreambuf_iterator<char>(words), {});   // (English has none)
             if (const char* now = std::getenv("FBX_LOCALE"); now && std::string_view(now).starts_with(lang)) language_ = static_cast<int>(i);
         }
+        if (const char* z = installer::zoneFor(kLanguages[language_].locale); *z) zone_ = z;   // (as the language page does)
     }
     ~App() { forgetPasswords(); }
     App(const App&) = delete;
@@ -244,6 +245,8 @@ private:
             if (i < 0 || i >= static_cast<int>(std::size(kLanguages))) return;
             language_ = i;
             service_->language(kLanguages[i].locale);
+            // The time zone that goes with it, until the person chooses one themself.
+            if (!zone_chosen_) { const char* z = installer::zoneFor(kLanguages[i].locale); zone_ = *z ? z : "UTC"; }
             XApplication::post([this] {                             // (this page, in it)
                 speak();
             });
@@ -372,13 +375,13 @@ private:
         find_->setBackgroundColor(ThemeRole::Surface);         // (this one is on the window itself)
         find_->setOnChanged([this](const std::string&) { showZones(); });
         find_->setOnSubmit([this](const std::string&) {
-            if (!found_.empty()) { zone_ = zones_[found_[0]].id; showZones(); }
+            if (!found_.empty()) { zone_ = zones_[found_[0]].id; zone_chosen_ = true; showZones(); }
         });
         add(row({find_, push()}));
         zone_list_ = std::make_shared<ListViewWidget>();
         zone_list_->setPlain(true);
         zone_list_->setAccessibilityLabel(tr("Time zone"));
-        zone_list_->setOnOpen([this](size_t i) { if (i < found_.size()) { zone_ = zones_[found_[i]].id; sayZone(); } });
+        zone_list_->setOnOpen([this](size_t i) { if (i < found_.size()) { zone_ = zones_[found_[i]].id; zone_chosen_ = true; sayZone(); } });
         auto list = std::make_shared<ScrollViewWidget>(zone_list_);
         list->setFixedSize(380, 300);
         add(row({list, push()}));
@@ -554,6 +557,7 @@ private:
     bool looked_ = false, can_install_ = false, sure_ = false, starting_ = false, asking_ = false, waiting_ = false;
     bool own_login_ = false, root_password_ = false;
     int language_ = 0, layout_ = 0;
+    bool zone_chosen_ = false;
     std::vector<installer::Disk> disks_;
     std::string disk_;
     uint64_t disk_bytes_ = 0;

@@ -80,6 +80,20 @@ inline const char* passwordWrong(std::string_view a, std::string_view b) noexcep
     if (std::ranges::any_of(a, [](unsigned char c) { return c < 0x20 || c == 0x7f; })) return "That can't be typed to sign in";
     return a == b ? "" : "The two passwords aren't the same";
 }
+// The time zone to begin with, from the language chosen ("ko_KR.UTF-8"): its country's,
+// where the country has one zone. "" where it has several, or isn't known: UTC until chosen.
+inline const char* zoneFor(std::string_view locale) noexcept {
+    struct Country { std::string_view code; const char* zone; };
+    static constexpr Country kOneZone[] = {
+        {"KR", "Asia/Seoul"}, {"JP", "Asia/Tokyo"}, {"CN", "Asia/Shanghai"}, {"TW", "Asia/Taipei"}, {"VN", "Asia/Ho_Chi_Minh"},
+        {"TH", "Asia/Bangkok"}, {"IN", "Asia/Kolkata"}, {"DE", "Europe/Berlin"}, {"FR", "Europe/Paris"}, {"IT", "Europe/Rome"},
+        {"NL", "Europe/Amsterdam"}, {"PL", "Europe/Warsaw"}, {"SE", "Europe/Stockholm"}, {"GB", "Europe/London"}, {"TR", "Europe/Istanbul"}};
+    const size_t under = locale.find('_');
+    if (under == std::string_view::npos || locale.size() < under + 3) return "";
+    const std::string_view country = locale.substr(under + 1, 2);
+    for (const auto& c : kOneZone) if (c.code == country) return c.zone;
+    return "";
+}
 inline const char* hostnameWrong(std::string_view s) noexcept {
     if (s.empty()) return "Give this computer a name";
     if (s.size() > 63) return "At most 63 letters";

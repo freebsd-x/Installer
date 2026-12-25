@@ -43,3 +43,11 @@ TEST(InstallerFlow, Passwords) {
     EXPECT_STRNE(passwordWrong("correct horse", "correct hors"), "");
     EXPECT_STRNE(passwordWrong("correct\nhorse", "correct\nhorse"), "");
 }
+
+// The time zone the page begins with: the language's country's, where that is one zone.
+TEST(InstallerFlow, TheZoneThatGoesWithTheLanguage) {
+    EXPECT_STREQ(zoneFor("ko_KR.UTF-8"), "Asia/Seoul");
+    EXPECT_STREQ(zoneFor("ja_JP.UTF-8"), "Asia/Tokyo");
+    EXPECT_STREQ(zoneFor("de_DE"), "Europe/Berlin");
+    for (const char* none : {"en_US.UTF-8", "ru_RU.UTF-8", "ko", "", "C", "ko_", "ko_K"}) EXPECT_STREQ(zoneFor(none), "") << none;
+}

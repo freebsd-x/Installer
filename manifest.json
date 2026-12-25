@@ -5,6 +5,7 @@
   "executable": "bin/installer",
   "icon": "Resources/icon.svg",
   "only_with": "/etc/freebsdx-live",
+  "opens": "at-sign-in",
   "permissions": [
     "com.freebsdx.permission.UI"
   ],
