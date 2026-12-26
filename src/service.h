@@ -33,8 +33,9 @@ struct Choices {
 class Service {
 public:
     virtual ~Service() = default;
-    // Only the live stick installs: false anywhere else.
-    virtual void disks(std::function<void(bool can_install, std::vector<Disk>)> then) = 0;
+    // Only the live stick installs, and so far only where UEFI starts the computer.
+    enum class Can : uint8_t { Yes, NotTheStick, Bios };
+    virtual void disks(std::function<void(Can, std::vector<Disk>)> then) = 0;
     // "" once it has started, or why it didn't.
     virtual void start(const Choices& c, std::function<void(std::string)> then) = 0;
     virtual void progress(std::function<void(Progress)> then) = 0;

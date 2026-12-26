@@ -233,13 +233,19 @@ private:
 
     // ── 1: The language and the keys ─────────────────────────────────────────
     void startPage() {
-        if (looked_ && !can_install_) {
+        if (looked_ && !can_install_ && !bios_) {
             say("This is an installed system, not the live USB stick, so there's nothing to install from here.", false);
             say("Start the computer from the FreeBSD-X USB stick, and open this again.");
             return;
         }
-        say("This puts FreeBSD-X on this computer. It needs no internet, "
-            "and changes nothing until you've seen everything on one page and said yes.");
+        if (bios_) {
+            say("This computer can't be installed on yet: it starts with a BIOS, and FreeBSD-X installs only where UEFI starts the computer.", false);
+            say("You can go on trying FreeBSD-X from the stick. If the computer's setup has a choice between UEFI and Legacy (or CSM), "
+                "choose UEFI, and start from the stick again.");
+        } else {
+            say("This puts FreeBSD-X on this computer. It needs no internet, "
+                "and changes nothing until you've seen everything on one page and said yes.");
+        }
         std::vector<std::string> names;
         for (const auto& l : kLanguages) names.emplace_back(l.name);
         auto languages = std::make_shared<DropdownWidget>(names, language_, [this](int i) {
@@ -254,6 +260,7 @@ private:
         });
         languages->setAccessibilityLabel(tr("Language"));
         add(setting("Language", nullptr, languages));
+        if (bios_) return;
         std::vector<std::string> keys;
         for (const auto& l : welcome::kLayouts) keys.emplace_back(tr(l.name));
         auto layouts = std::make_shared<DropdownWidget>(keys, layout_, [this](int i) {
@@ -273,12 +280,14 @@ private:
     static std::string called(const installer::Disk& d) { return d.model.empty() ? d.name : d.model; }
 
     void lookForDisks() {
-        service_->disks([this](bool can, std::vector<installer::Disk> found) {
-            const bool same = looked_ && can == can_install_ && std::ranges::equal(found, disks_, [](const auto& a, const auto& b) {
+        service_->disks([this](installer::Service::Can how, std::vector<installer::Disk> found) {
+            const bool can = how == installer::Service::Can::Yes, bios = how == installer::Service::Can::Bios;
+            const bool same = looked_ && can == can_install_ && bios == bios_ && std::ranges::equal(found, disks_, [](const auto& a, const auto& b) {
                 return a.name == b.name && a.bytes == b.bytes && a.why_not == b.why_not; });
             looked_ = true;
             if (same) return;
             can_install_ = can;
+            bios_ = bios;
             disks_ = std::move(found);
             if (!chosen()) { disk_.clear(); disk_bytes_ = 0; sure_ = false; }
             // (The last page too: a disk that has gone can't be the one that's erased.)
@@ -596,7 +605,7 @@ private:
 
     std::unique_ptr<installer::Service> service_;
     Page page_ = Page::Start;
-    bool looked_ = false, can_install_ = false, sure_ = false, starting_ = false, asking_ = false, waiting_ = false, details_ = false;
+    bool looked_ = false, can_install_ = false, bios_ = false, sure_ = false, starting_ = false, asking_ = false, waiting_ = false, details_ = false;
     bool own_login_ = false, root_password_ = false, clock_local_ = false;
     int language_ = 0, layout_ = 0;
     bool zone_chosen_ = false;

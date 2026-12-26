@@ -19,7 +19,7 @@ class Desktop final : public Service {
 public:
     explicit Desktop(XBusClient& bus) : bus_(bus) {}
 
-    void disks(std::function<void(bool, std::vector<Disk>)> then) override {
+    void disks(std::function<void(Can, std::vector<Disk>)> then) override {
         if (listing_) return;                            // (one list at a time)
         listing_ = true;
         found_.clear();
@@ -78,13 +78,13 @@ private:
         bus_.Call(std::string("com.freebsdx.") + service, static_cast<uint32_t>(op),
                   {reinterpret_cast<const uint8_t*>(&payload), sizeof(payload)}, std::move(then));
     }
-    void page(uint32_t index, std::function<void(bool, std::vector<Disk>)> then) {
+    void page(uint32_t index, std::function<void(Can, std::vector<Disk>)> then) {
         call("Install", InstallOpcode::ListDisks, index, [this, index, then = std::move(then)](const XBusMessage& m) {
             const auto p = as<InstallDiskPage>(m);
             if (index < p.count_) found_.push_back({str(p.name_), str(p.model_), str(p.why_not_), p.bytes_});
             if (index + 1 < p.count_ && index < 64) { page(index + 1, then); return; }
             listing_ = false;
-            then(p.can_install_ != 0, found_);
+            then(p.can_install_ ? Can::Yes : p.bios_ ? Can::Bios : Can::NotTheStick, found_);
         });
     }
 
