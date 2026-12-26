@@ -103,7 +103,7 @@ public:
 
     W build() {
         step_ = text("", TextRole::Body, true);
-        title_ = std::make_shared<TextWidget>("", 30.0f);
+        title_ = std::make_shared<TextWidget>("", textSize(TextRole::Display));
         title_->setFontWeight(600);
         body_ = column({}, 12);
         auto scroll = std::make_shared<ScrollViewWidget>(body_);
@@ -292,7 +292,7 @@ private:
         if (disks_.empty()) add(text(tr("No disks were found."), TextRole::Subtitle));
         for (const auto& d : disks_) {
             const bool picked = d.name == disk_, can = d.why_not.empty();
-            auto icon = std::make_shared<TextWidget>(ICON_DRIVE, 24.0f);
+            auto icon = std::make_shared<TextWidget>(ICON_DRIVE, textSize(TextRole::LargeTitle));
             icon->setColor(can ? ThemeRole::AccentText : ThemeRole::TextSecondary);
             auto words = column({text(called(d), TextRole::Subtitle, !can, picked ? 600 : 400),
                                  text(installer::sizeShown(d.bytes) + "  ·  " + d.name + (can ? "" : "  ·  " + tr(d.why_not)), TextRole::Body, true)}, 2);
