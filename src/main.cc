@@ -468,7 +468,7 @@ private:
                            line("Time zone", city())}, 10);
         add(card(all));
         auto sure = std::make_shared<CheckboxWidget>(sure_, [this](bool on) { sure_ = on; enable(); });
-        const std::string says = trf("Erase everything on {0}", {d->serial.empty() ? called(*d) : trf("{0} (serial number {1})", {called(*d), d->serial})});
+        const std::string says = trf("Erase everything on {0}", {!d->serial.empty() ? trf("{0} (serial number {1})", {called(*d), d->serial}) : d->model.empty() ? d->name : called(*d) + " (" + d->name + ")"});
         sure->setAccessibilityLabel(says);
         auto words = column({text(says, TextRole::Subtitle, false, 600),
                              text(tr("Files, programs and any other system on that disk will be gone. This can't be undone."), TextRole::Body, true)}, 2);
