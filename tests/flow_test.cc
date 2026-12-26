@@ -44,6 +44,16 @@ TEST(InstallerFlow, Passwords) {
     EXPECT_STRNE(passwordWrong("correct\nhorse", "correct\nhorse"), "");
 }
 
+TEST(InstallerFlow, TheDisksPassword) {
+    EXPECT_STREQ(diskPasswordWrong("correct horse", "correct horse"), "");
+    EXPECT_STRNE(diskPasswordWrong("", ""), "");
+    EXPECT_STRNE(diskPasswordWrong("short", "short"), "");
+    EXPECT_STRNE(diskPasswordWrong("correct horse", "correct hors"), "");
+    EXPECT_STRNE(diskPasswordWrong("비밀번호", "비밀번호"), "");       // (there's no Korean to type then)
+    EXPECT_TRUE(likeUs("us", "") && likeUs("kr", ""));
+    EXPECT_FALSE(likeUs("us", "dvorak") || likeUs("fr", "") || likeUs("gb", ""));
+}
+
 // The time zone the page begins with: the language's country's, where that is one zone.
 TEST(InstallerFlow, TheZoneThatGoesWithTheLanguage) {
     EXPECT_STREQ(zoneFor("ko_KR.UTF-8"), "Asia/Seoul");

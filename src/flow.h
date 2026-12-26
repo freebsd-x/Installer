@@ -80,6 +80,17 @@ inline const char* passwordWrong(std::string_view a, std::string_view b) noexcep
     if (std::ranges::any_of(a, [](unsigned char c) { return c < 0x20 || c == 0x7f; })) return "That can't be typed to sign in";
     return a == b ? "" : "The two passwords aren't the same";
 }
+// The disk's: typed when the computer starts, before there is any keyboard layout but the US one.
+inline const char* diskPasswordWrong(std::string_view a, std::string_view b) noexcept {
+    if (a.empty()) return "Choose a password for the disk";
+    if (a.size() < 8) return "At least 8 letters";
+    if (a.size() > 128) return "At most 128 letters";
+    if (std::ranges::any_of(a, [](unsigned char c) { return c < 0x20 || c > 0x7e; })) return "Only English letters, digits and signs can be typed when the computer starts";
+    return a == b ? "" : "The two passwords aren't the same";
+}
+// Are a layout's letters and digits where the US one has them?
+inline bool likeUs(std::string_view code, std::string_view variant) noexcept { return (code == "us" && variant.empty()) || code == "kr"; }
+
 // The time zone to begin with, from the language chosen ("ko_KR.UTF-8"): its country's,
 // where the country has one zone. "" where it has several, or isn't known: UTC until chosen.
 inline const char* zoneFor(std::string_view locale) noexcept {

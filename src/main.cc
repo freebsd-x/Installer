@@ -196,7 +196,7 @@ private:
     void enable() {
         bool ok = true;
         if (page_ == Page::Start) ok = can_install_;
-        if (page_ == Page::Disk) ok = chosen() != nullptr;
+        if (page_ == Page::Disk) ok = chosen() != nullptr && diskWrong().empty();
         if (page_ == Page::You) ok = youWrong().empty();
         if (page_ == Page::Check) ok = sure_ && !starting_;
         next_->setDisabled(!ok);
@@ -320,7 +320,29 @@ private:
             b->setAccessibilityLabel(called(d) + ", " + installer::sizeShown(d.bytes) + (can ? picked ? ", " + tr("chosen") : "" : ", " + tr(d.why_not)));
             add(b);
         }
+        auto lock = std::make_shared<SwitchWidget>(encrypt_, [this](bool on) {
+            encrypt_ = on;
+            if (!on) { wipe(disk_pass_); wipe(disk_again_); }
+            XApplication::post([this] { show(); });                 // (this switch is on the page)
+        });
+        lock->setAccessibilityLabel(tr("Encrypt the disk"));
+        auto why = column({}, 2);
+        for (const auto& l : wrapped(tr("Whoever finds or steals this computer can't read your files. It asks for the disk's password each time it starts.")))
+            why->addChild(text(l, TextRole::Body, true));
+        add(setting("Encrypt the disk", why, lock));
+        if (!encrypt_) return;
+        auto first = field("Password for the disk", disk_pass_, disk_pass_, true), again = field("Password again", disk_again_, disk_again_, true);
+        add(setting("Password for the disk", text(tr("At least 8 letters"), TextRole::Body, true), first));
+        add(setting("Password again", nullptr, again));
+        say("Keep this password somewhere safe. Without it nobody can ever open this disk again, and nobody can help with that.", false);
+        const auto& k = welcome::kLayouts[layout_];
+        if (!installer::likeUs(k.code, k.variant))
+            say("When the computer starts, the keys are those of a US keyboard, not of the one you chose. Choose a password you can type on that.", false);
+        wrong_ = text(tr(diskWrong()), TextRole::Body, true);
+        add(wrong_);
+        if (disk_pass_.empty() && chosen()) focus_ = first;
     }
+    std::string diskWrong() const { return encrypt_ ? installer::diskPasswordWrong(disk_pass_, disk_again_) : ""; }
 
     // ── 3: Who ───────────────────────────────────────────────────────────────
     std::shared_ptr<TextInputWidget> field(const char* label, const std::string& value, std::string& keep, bool secret = false) {
@@ -346,7 +368,7 @@ private:
             login_name_ = installer::loginFrom(full_name_);
             login_->setText(login_name_);
         }
-        if (wrong_) wrong_->setText(tr(youWrong()));
+        if (wrong_) wrong_->setText(tr(page_ == Page::Disk ? diskWrong() : youWrong()));
         enable();
     }
     void youPage() {
@@ -437,6 +459,7 @@ private:
             return row({w, text(value, TextRole::Subtitle)}, 14);
         };
         auto all = column({line("Disk", called(*d) + "  ·  " + installer::sizeShown(d->bytes) + "  ·  " + d->name),
+                           line("Encryption", tr(encrypt_ ? "On: the disk's password is asked for at each start" : "Off")),
                            line("Your name", full_name_.empty() ? login_name_ : full_name_ + " (" + login_name_ + ")"),
                            line("This computer's name", hostname_),
                            line("Language", kLanguages[language_].name),
@@ -466,7 +489,7 @@ private:
         return h && std::string_view(h).starts_with("$6$") ? h : "";
     }
     static void wipe(std::string& s) { ::explicit_bzero(s.data(), s.size()); s.clear(); }
-    void forgetPasswords() { wipe(password_); wipe(password_again_); }
+    void forgetPasswords() { wipe(password_); wipe(password_again_); wipe(disk_pass_); wipe(disk_again_); }
 
     void install() {
         installer::Choices c;
@@ -482,6 +505,7 @@ private:
         c.locale = kLanguages[language_].locale;
         c.timezone = zone_;
         c.clock_local = clock_local_;
+        if (encrypt_) c.disk_password = disk_pass_;
         starting_ = true;                                   // (once, however often it's pressed)
         enable();
         service_->start(c, [this](const std::string& why) {
@@ -491,6 +515,7 @@ private:
             progress_ = {.state = installer::Progress::State::Running, .percent = 0, .say = "", .error = ""};
             go(Page::Installing);
         });
+        wipe(c.disk_password);
     }
 
     // ── How it's going ───────────────────────────────────────────────────────
@@ -599,6 +624,7 @@ private:
     void donePage() {
         say("Take the USB stick out, and restart. The computer then starts FreeBSD-X from its own disk, "
             "and you sign in with the password you chose.", false);
+        if (encrypt_) say("First it asks for the disk's password: \"GELI Passphrase\". Type it and press Enter.", false);
         name(next_, "Restart now");
         next_->setOnPressed([this] { service_->restart(); });
     }
@@ -606,13 +632,13 @@ private:
     std::unique_ptr<installer::Service> service_;
     Page page_ = Page::Start;
     bool looked_ = false, can_install_ = false, bios_ = false, sure_ = false, starting_ = false, asking_ = false, waiting_ = false, details_ = false;
-    bool own_login_ = false, root_password_ = false, clock_local_ = false;
+    bool own_login_ = false, root_password_ = false, clock_local_ = false, encrypt_ = false;
     int language_ = 0, layout_ = 0;
     bool zone_chosen_ = false;
     std::vector<installer::Disk> disks_;
     std::string disk_;
     uint64_t disk_bytes_ = 0;
-    std::string full_name_, login_name_, password_, password_again_, hostname_ = "freebsd-x", zone_ = "UTC", start_error_, heard_language_;
+    std::string full_name_, login_name_, password_, password_again_, disk_pass_, disk_again_, hostname_ = "freebsd-x", zone_ = "UTC", start_error_, heard_language_;
     std::string words_[std::size(kLanguages)];          // each language's, read before the sandbox
     std::vector<settings::Zone> zones_;
     std::vector<size_t> found_;

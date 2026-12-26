@@ -36,6 +36,13 @@ public:
             put(a.value_, value);
             call("Install", InstallOpcode::Answer, a);
         }
+        if (!c.disk_password.empty()) {                  // (as it is: root's geli makes the disk's keys from it)
+            InstallAnswer a{};
+            put(a.name_, "disk_password");
+            put(a.value_, c.disk_password);
+            call("Install", InstallOpcode::Answer, a);
+            ::explicit_bzero(&a, sizeof(a));
+        }
         call("Install", InstallOpcode::Start, 0u, [then = std::move(then)](const XBusMessage& m) {
             const auto r = as<InstallResult>(m);
             then(r.ok_ ? "" : str(r.why_));

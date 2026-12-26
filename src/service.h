@@ -27,6 +27,7 @@ struct Choices {
     std::string disk;
     uint64_t disk_bytes = 0;
     std::string login, full_name, password_hash, hostname, keyboard, locale, timezone;
+    std::string disk_password;            // "": the disk isn't encrypted
     bool root_password = false, clock_local = false;
 };
 
