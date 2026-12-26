@@ -29,7 +29,7 @@ public:
         const std::pair<const char*, std::string> all[] = {
             {"disk", c.disk}, {"disk_bytes", std::to_string(c.disk_bytes)}, {"login", c.login}, {"full_name", c.full_name},
             {"password_hash", c.password_hash}, {"root_password", c.root_password ? "1" : "0"}, {"hostname", c.hostname},
-            {"keyboard", c.keyboard}, {"locale", c.locale}, {"timezone", c.timezone}};
+            {"keyboard", c.keyboard}, {"locale", c.locale}, {"timezone", c.timezone}, {"clock_local", c.clock_local ? "1" : "0"}};
         for (const auto& [name, value] : all) {
             InstallAnswer a{};
             put(a.name_, name);
@@ -51,6 +51,12 @@ public:
             p.error = str(r.error_);
             then(p);
         });
+    }
+    void log(int most, std::function<void(std::vector<std::string>)> then) override {
+        if (reading_) return;                            // (one reading at a time)
+        reading_ = true;
+        lines_.clear();
+        line({0, static_cast<uint32_t>(most)}, std::move(then));
     }
     void cancel() override { call("Install", InstallOpcode::Cancel, 0u); }
     void restart() override { call("Power", PowerOpcode::Reboot, 0u); }
@@ -82,8 +88,19 @@ private:
         });
     }
 
+    void line(InstallLogAsk ask, std::function<void(std::vector<std::string>)> then) {
+        call("Install", InstallOpcode::Log, ask, [this, ask, then = std::move(then)](const XBusMessage& m) {
+            const auto l = as<InstallLogLine>(m);
+            if (ask.index_ < l.count_) lines_.push_back(str(l.text_));
+            if (ask.index_ + 1 < l.count_ && ask.index_ < 200) { line({ask.index_ + 1, ask.last_}, then); return; }
+            reading_ = false;
+            then(lines_);
+        });
+    }
+
     XBusClient& bus_;
-    bool listing_ = false;
+    bool listing_ = false, reading_ = false;
+    std::vector<std::string> lines_;
     std::vector<Disk> found_;
 };
 

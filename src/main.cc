@@ -13,6 +13,7 @@
 #include "xkit/translator.h"
 #include "xkit/widget.h"
 #include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <iterator>
 #include <unistd.h>
@@ -385,6 +386,18 @@ private:
         auto list = std::make_shared<ScrollViewWidget>(zone_list_);
         list->setFixedSize(380, 300);
         add(row({list, push()}));
+        // The computer's own clock, as it was read at the start (taken as world time): whoever
+        // sees their own time in it has a clock that keeps local time, as Windows sets one.
+        char now[8] = "";
+        const std::time_t t = std::time(nullptr);
+        std::tm tm{};
+        std::strftime(now, sizeof(now), "%H:%M", ::gmtime_r(&t, &tm));
+        auto local = std::make_shared<CheckboxWidget>(clock_local_, [this](bool on) { clock_local_ = on; });
+        local->setAccessibilityLabel(tr("The computer's own clock keeps local time"));
+        auto why = column({}, 2);                               // (text doesn't wrap by itself)
+        for (const auto& l : wrapped(trf("Its clock says {0} now. Tick this only if that is the time where you are. Where Windows is installed, it's found by itself.", {now})))
+            why->addChild(text(l, TextRole::Body, true));
+        add(setting("The computer's own clock keeps local time", why, local));
         showZones();
         focus_ = find_;
     }
@@ -459,6 +472,7 @@ private:
         c.keyboard = std::string(k.code) + (*k.variant ? ":" : "") + k.variant;
         c.locale = kLanguages[language_].locale;
         c.timezone = zone_;
+        c.clock_local = clock_local_;
         starting_ = true;                                   // (once, however often it's pressed)
         enable();
         service_->start(c, [this](const std::string& why) {
@@ -480,9 +494,9 @@ private:
             if (progress_.state == State::Failed) {
                 say("This went wrong:");
                 for (const auto& l : wrapped(tr(progress_.error))) add(text(l, TextRole::Subtitle));
-                say("The whole story is in /var/log/freebsdx-install.log.");
             }
             say("What was on the disk is gone, and it can't start a computer now. You can try again.");
+            details(200);
             name(next_, "Try again");
             next_->setOnPressed([this] { sure_ = false; start_error_.clear(); go(password_.empty() ? Page::You : Page::Disk); });
             return;
@@ -504,8 +518,36 @@ private:
             add(card(column({say_, bar_}, 12)));
             add(row({stop, push()}));
         }
+        details(8);
         sayProgress();
     }
+    // What was done, line by line: `most` of the last ones, behind a button.
+    void details(int most) {
+        add(row({button(details_ ? "Hide details" : "Show details", [this] { details_ = !details_; show(); }), push()}));
+        if (!details_) { log_box_ = nullptr; return; }
+        log_box_ = column({}, 2);
+        log_box_->setFlexGrow(1.0f);
+        add(card(log_box_));
+        if (progress_.state != State::Running) say("All of it is in /var/log/freebsdx-install.log.");
+        log_lines_ = most;
+        readLog();
+    }
+    void readLog() {
+        if (!log_box_ || !details_) return;
+        service_->log(log_lines_, [this](const std::vector<std::string>& lines) {
+            if (!log_box_ || page_ != Page::Installing) return;
+            log_box_->clearChildren();
+            for (const auto& l : lines)
+                for (size_t at = 0; at == 0 || at < l.size();) {      // (a long one goes on below)
+                    size_t n = std::min<size_t>(l.size() - at, 100);
+                    while (at + n < l.size() && n > 1 && (static_cast<unsigned char>(l[at + n]) & 0xC0) == 0x80) --n;
+                    log_box_->addChild(text(l.substr(at, n), TextRole::Caption, true));
+                    at += std::max<size_t>(n, 1);
+                }
+            XApplication::requestFrame();
+        });
+    }
+
     void sayProgress() {
         if (!say_ || !bar_) return;
         say_->setText((progress_.say.empty() ? tr("Starting…") : tr(progress_.say)) + "  ·  " + std::to_string(progress_.percent) + "%");
@@ -523,7 +565,7 @@ private:
             if (page_ != Page::Installing) return;
             progress_ = p;
             if (p.state == State::Done) { forgetPasswords(); go(Page::Done); }
-            else if (p.state == State::Running) sayProgress();
+            else if (p.state == State::Running) { sayProgress(); readLog(); }
             else show();
         });
     }
@@ -554,8 +596,8 @@ private:
 
     std::unique_ptr<installer::Service> service_;
     Page page_ = Page::Start;
-    bool looked_ = false, can_install_ = false, sure_ = false, starting_ = false, asking_ = false, waiting_ = false;
-    bool own_login_ = false, root_password_ = false;
+    bool looked_ = false, can_install_ = false, sure_ = false, starting_ = false, asking_ = false, waiting_ = false, details_ = false;
+    bool own_login_ = false, root_password_ = false, clock_local_ = false;
     int language_ = 0, layout_ = 0;
     bool zone_chosen_ = false;
     std::vector<installer::Disk> disks_;
@@ -568,7 +610,8 @@ private:
     installer::Progress progress_;
     Clock::time_point asked_{};
 
-    std::shared_ptr<FlexColumn> root_, inside_, body_;
+    int log_lines_ = 8;
+    std::shared_ptr<FlexColumn> root_, inside_, body_, log_box_;
     std::shared_ptr<FlexRow> foot_;
     std::shared_ptr<TextWidget> step_, title_, wrong_, say_;
     std::shared_ptr<ButtonWidget> back_, next_;

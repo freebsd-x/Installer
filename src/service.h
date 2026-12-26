@@ -27,7 +27,7 @@ struct Choices {
     std::string disk;
     uint64_t disk_bytes = 0;
     std::string login, full_name, password_hash, hostname, keyboard, locale, timezone;
-    bool root_password = false;
+    bool root_password = false, clock_local = false;
 };
 
 class Service {
@@ -38,6 +38,8 @@ public:
     // "" once it has started, or why it didn't.
     virtual void start(const Choices& c, std::function<void(std::string)> then) = 0;
     virtual void progress(std::function<void(Progress)> then) = 0;
+    // The last lines of what was done, `most` of them.
+    virtual void log(int most, std::function<void(std::vector<std::string>)> then) = 0;
     virtual void cancel() = 0;
     virtual void restart() = 0;
     virtual void language(const std::string& locale) = 0;          // of this desktop, at once
