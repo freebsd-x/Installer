@@ -14,6 +14,10 @@ namespace installer {
 struct Disk {
     std::string name, model, why_not;     // why it can't be chosen ("" if it can)
     uint64_t bytes = 0;
+    std::string serial;                   // "" if it has none
+    bool operator==(const Disk&) const = default;
+    // The same one still, not another in its place?
+    bool is(const Disk& o) const { return name == o.name && bytes == o.bytes && model == o.model && serial == o.serial; }
 };
 
 struct Progress {
@@ -24,8 +28,7 @@ struct Progress {
 };
 
 struct Choices {
-    std::string disk;
-    uint64_t disk_bytes = 0;
+    Disk disk;
     std::string login, full_name, password_hash, hostname, keyboard, locale, timezone;
     std::string disk_password;            // "": the disk isn't encrypted
     bool root_password = false, clock_local = false;

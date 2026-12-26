@@ -27,7 +27,8 @@ public:
     }
     void start(const Choices& c, std::function<void(std::string)> then) override {
         const std::pair<const char*, std::string> all[] = {
-            {"disk", c.disk}, {"disk_bytes", std::to_string(c.disk_bytes)}, {"login", c.login}, {"full_name", c.full_name},
+            {"disk", c.disk.name}, {"disk_bytes", std::to_string(c.disk.bytes)},
+            {"disk_model", c.disk.model}, {"disk_serial", c.disk.serial}, {"login", c.login}, {"full_name", c.full_name},
             {"password_hash", c.password_hash}, {"root_password", c.root_password ? "1" : "0"}, {"hostname", c.hostname},
             {"keyboard", c.keyboard}, {"locale", c.locale}, {"timezone", c.timezone}, {"clock_local", c.clock_local ? "1" : "0"}};
         for (const auto& [name, value] : all) {
@@ -88,7 +89,7 @@ private:
     void page(uint32_t index, std::function<void(Can, std::vector<Disk>)> then) {
         call("Install", InstallOpcode::ListDisks, index, [this, index, then = std::move(then)](const XBusMessage& m) {
             const auto p = as<InstallDiskPage>(m);
-            if (index < p.count_) found_.push_back({str(p.name_), str(p.model_), str(p.why_not_), p.bytes_});
+            if (index < p.count_) found_.push_back({str(p.name_), str(p.model_), str(p.why_not_), p.bytes_, str(p.serial_)});
             if (index + 1 < p.count_ && index < 64) { page(index + 1, then); return; }
             listing_ = false;
             then(p.can_install_ ? Can::Yes : p.bios_ ? Can::Bios : Can::NotTheStick, found_);

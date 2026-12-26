@@ -274,7 +274,7 @@ private:
 
     // ── 2: The disk ──────────────────────────────────────────────────────────
     const installer::Disk* chosen() const {
-        for (const auto& d : disks_) if (d.name == disk_ && d.bytes == disk_bytes_ && d.why_not.empty()) return &d;
+        for (const auto& d : disks_) if (d.is(disk_) && d.why_not.empty()) return &d;
         return nullptr;
     }
     static std::string called(const installer::Disk& d) { return d.model.empty() ? d.name : d.model; }
@@ -282,17 +282,16 @@ private:
     void lookForDisks() {
         service_->disks([this](installer::Service::Can how, std::vector<installer::Disk> found) {
             const bool can = how == installer::Service::Can::Yes, bios = how == installer::Service::Can::Bios;
-            const bool same = looked_ && can == can_install_ && bios == bios_ && std::ranges::equal(found, disks_, [](const auto& a, const auto& b) {
-                return a.name == b.name && a.bytes == b.bytes && a.why_not == b.why_not; });
+            const bool same = looked_ && can == can_install_ && bios == bios_ && found == disks_;
             looked_ = true;
             if (same) return;
             can_install_ = can;
             bios_ = bios;
             disks_ = std::move(found);
-            if (!chosen()) { disk_.clear(); disk_bytes_ = 0; sure_ = false; }
+            if (!chosen()) { disk_ = {}; sure_ = false; }
             // (The last page too: a disk that has gone can't be the one that's erased.)
             if (page_ == Page::Start || page_ == Page::Disk) show();
-            else if (page_ == Page::Check && disk_.empty()) go(Page::Disk);
+            else if (page_ == Page::Check && disk_.name.empty()) go(Page::Disk);
         });
     }
 
@@ -300,24 +299,26 @@ private:
         say("FreeBSD-X takes the whole disk. Everything on the one you choose will be erased.");
         if (disks_.empty()) add(text(tr("No disks were found."), TextRole::Subtitle));
         for (const auto& d : disks_) {
-            const bool picked = d.name == disk_, can = d.why_not.empty();
+            const bool picked = d.is(disk_), can = d.why_not.empty();
             auto icon = std::make_shared<TextWidget>(ICON_DRIVE, textSize(TextRole::LargeTitle));
             icon->setColor(can ? ThemeRole::AccentText : ThemeRole::TextSecondary);
             auto words = column({text(called(d), TextRole::Subtitle, !can, picked ? 600 : 400),
                                  text(installer::sizeShown(d.bytes) + "  ·  " + d.name + (can ? "" : "  ·  " + tr(d.why_not)), TextRole::Body, true)}, 2);
+            // (Two of the same model and size are told apart by it: it's on their labels too.)
+            const std::string serial = d.serial.empty() ? "" : trf("Serial number {0}", {d.serial});
+            if (!serial.empty()) words->addChild(text(serial, TextRole::Body, true));
             words->setFlexGrow(1.0f);
             auto mark = text(picked ? ICON_CHECK : "", TextRole::Subtitle);
-            auto b = std::make_shared<ButtonWidget>(row({icon, words, mark}, 16), [this, n = d.name, size = d.bytes] {
-                if (n != disk_) sure_ = false;
-                disk_ = n;
-                disk_bytes_ = size;
+            auto b = std::make_shared<ButtonWidget>(row({icon, words, mark}, 16), [this, d] {
+                if (!d.is(disk_)) sure_ = false;
+                disk_ = d;
                 show();
             });
             b->setPadding(14);
             b->setBorderRadius(radius::card);
             b->setBackgroundColor(picked ? ThemeRole::AccentSubtle : ThemeRole::Surface);
             b->setDisabled(!can);
-            b->setAccessibilityLabel(called(d) + ", " + installer::sizeShown(d.bytes) + (can ? picked ? ", " + tr("chosen") : "" : ", " + tr(d.why_not)));
+            b->setAccessibilityLabel(called(d) + ", " + installer::sizeShown(d.bytes) + (serial.empty() ? "" : ", " + serial) + (can ? picked ? ", " + tr("chosen") : "" : ", " + tr(d.why_not)));
             add(b);
         }
         auto lock = std::make_shared<SwitchWidget>(encrypt_, [this](bool on) {
@@ -467,7 +468,7 @@ private:
                            line("Time zone", city())}, 10);
         add(card(all));
         auto sure = std::make_shared<CheckboxWidget>(sure_, [this](bool on) { sure_ = on; enable(); });
-        const std::string says = trf("Erase everything on {0}", {called(*d)});
+        const std::string says = trf("Erase everything on {0}", {d->serial.empty() ? called(*d) : trf("{0} (serial number {1})", {called(*d), d->serial})});
         sure->setAccessibilityLabel(says);
         auto words = column({text(says, TextRole::Subtitle, false, 600),
                              text(tr("Files, programs and any other system on that disk will be gone. This can't be undone."), TextRole::Body, true)}, 2);
@@ -494,7 +495,6 @@ private:
     void install() {
         installer::Choices c;
         c.disk = disk_;
-        c.disk_bytes = disk_bytes_;
         c.login = login_name_;
         c.full_name = full_name_;
         c.password_hash = hashed(password_);
@@ -636,8 +636,7 @@ private:
     int language_ = 0, layout_ = 0;
     bool zone_chosen_ = false;
     std::vector<installer::Disk> disks_;
-    std::string disk_;
-    uint64_t disk_bytes_ = 0;
+    installer::Disk disk_;                              // the chosen one, as it was shown
     std::string full_name_, login_name_, password_, password_again_, disk_pass_, disk_again_, hostname_ = "freebsd-x", zone_ = "UTC", start_error_, heard_language_;
     std::string words_[std::size(kLanguages)];          // each language's, read before the sandbox
     std::vector<settings::Zone> zones_;
