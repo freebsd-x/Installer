@@ -26,17 +26,9 @@ public:
         page(0, std::move(then));
     }
     void start(const Choices& c, std::function<void(std::string)> then) override {
-        const std::pair<const char*, std::string> all[] = {
-            {"disk", c.disk.name}, {"disk_bytes", std::to_string(c.disk.bytes)},
-            {"disk_model", c.disk.model}, {"disk_serial", c.disk.serial}, {"login", c.login}, {"full_name", c.full_name},
-            {"password_hash", c.password_hash}, {"root_password", c.root_password ? "1" : "0"}, {"hostname", c.hostname},
-            {"keyboard", c.keyboard}, {"locale", c.locale}, {"timezone", c.timezone}, {"clock_local", c.clock_local ? "1" : "0"}};
-        for (const auto& [name, value] : all) {
-            InstallAnswer a{};
-            put(a.name_, name);
-            put(a.value_, value);
-            call("Install", InstallOpcode::Answer, a);
-        }
+        answer({{"disk", c.disk.name}, {"disk_bytes", std::to_string(c.disk.bytes)}, {"disk_model", c.disk.model},
+                {"disk_serial", c.disk.serial}, {"root_password", c.root_password ? "1" : "0"}});
+        person(c);
         if (!c.disk_password.empty()) {                  // (as it is: root's geli makes the disk's keys from it)
             InstallAnswer a{};
             put(a.name_, "disk_password");
@@ -49,6 +41,15 @@ public:
             then(r.ok_ ? "" : str(r.why_));
         });
     }
+    void asSignInScreen() override { call("Login", LoginOpcode::Register, 0u); }
+    void firstPerson(const Choices& c, std::function<void(std::string)> then) override {
+        person(c);
+        call("Install", InstallOpcode::FirstPerson, 0u, [then = std::move(then)](const XBusMessage& m) {
+            const auto r = as<InstallResult>(m);
+            then(r.ok_ ? "" : str(r.why_));
+        });
+    }
+    void toSignIn() override { call("Login", LoginOpcode::FirstDone, 0u); }
     void progress(std::function<void(Progress)> then) override {
         call("Install", InstallOpcode::GetProgress, 0u, [then = std::move(then)](const XBusMessage& m) {
             const auto r = as<InstallProgress>(m);
@@ -81,6 +82,18 @@ public:
     }
 
 private:
+    void answer(const std::vector<std::pair<const char*, std::string>>& all) {
+        for (const auto& [name, value] : all) {
+            InstallAnswer a{};
+            put(a.name_, name);
+            put(a.value_, value);
+            call("Install", InstallOpcode::Answer, a);
+        }
+    }
+    void person(const Choices& c) {
+        answer({{"login", c.login}, {"full_name", c.full_name}, {"password_hash", c.password_hash}, {"hostname", c.hostname},
+                {"keyboard", c.keyboard}, {"locale", c.locale}, {"timezone", c.timezone}, {"clock_local", c.clock_local ? "1" : "0"}});
+    }
     template <typename T>
     void call(const char* service, auto op, const T& payload, XBusClient::ResponseCallback then = nullptr) {
         bus_.Call(std::string("com.freebsdx.") + service, static_cast<uint32_t>(op),

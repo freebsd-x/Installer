@@ -85,7 +85,8 @@ void boxed(TextInputWidget& f) {
 
 class App {
 public:
-    App() {
+    // first: nobody uses this computer yet, and this is in the sign-in screen's place.
+    explicit App(bool first) : first_(first) {
         std::ifstream f("/usr/share/zoneinfo/zone1970.tab");       // (before the sandbox)
         zones_ = settings::zonesFrom(std::string(std::istreambuf_iterator<char>(f), {}));
         const char* own = std::getenv("FBX_LOCALE_DIR");
@@ -108,7 +109,7 @@ public:
         body_ = column({}, 12);
         auto scroll = std::make_shared<ScrollViewWidget>(body_);
         scroll->setFlexGrow(1.0f);
-        back_ = button("Back", [this] { go(installer::back(page_)); });
+        back_ = button("Back", [this] { go(first_ ? installer::firstBack(page_) : installer::back(page_)); });
         next_ = button("Next", [this] { forward(); }, true);
         foot_ = row({back_, push(), next_});
         inside_ = column({step_, title_, scroll, foot_}, 16);
@@ -121,13 +122,14 @@ public:
 
     void start(XBusClient& bus) {
         service_ = installer::makeService(bus);
-        XApplication::setTitle(tr("Install FreeBSD-X"));
+        if (first_) service_->asSignInScreen();
+        XApplication::setTitle(tr(titleNow(Page::Start)));
         XApplication::setOnResize([this](int w, int) { fit(w); });
         int w = 0, h = 0;
         XApplication::windowSize(w, h);
         if (w > 0) fit(w);
-        lookForDisks();
-        service_->progress([this](const installer::Progress& p) {    // (closed while it was going)
+        if (!first_) lookForDisks();
+        if (!first_) service_->progress([this](const installer::Progress& p) {    // (closed while it was going)
             if (p.state == installer::Progress::State::Running) { progress_ = p; go(Page::Installing); }
         });
         XApplication::setOnFrame([this] { tick(); });
@@ -136,6 +138,7 @@ public:
 private:
     using Clock = std::chrono::steady_clock;
 
+    const char* titleNow(Page p) const { return first_ ? installer::firstTitleOf(p) : installer::titleOf(p); }
     void fit(int window_w) {
         const float side = std::max(0.0f, (static_cast<float>(window_w) - 760.0f) / 2.0f);
         inside_->setMargin(0, side, 0, side);
@@ -146,15 +149,15 @@ private:
     void go(Page p) {
         page_ = p;
         show();
-        XApplication::announce(tr(installer::titleOf(p)));
+        XApplication::announce(tr(titleNow(p)));
         if (p == Page::Disk) lookForDisks();
         if (p == Page::Installing) follow();
     }
 
     void show() {
-        const int step = installer::stepOf(page_);
-        step_->setText(step ? trf("Step {0} of {1}", {std::to_string(step), std::to_string(installer::kSteps)}) : "");
-        title_->setText(tr(installer::titleOf(page_)));
+        const int step = first_ ? installer::firstStepOf(page_) : installer::stepOf(page_);
+        step_->setText(step ? trf("Step {0} of {1}", {std::to_string(step), std::to_string(first_ ? installer::kFirstSteps : installer::kSteps)}) : "");
+        title_->setText(tr(titleNow(page_)));
         body_->clearChildren();
         full_ = login_ = pass_ = again_ = host_ = find_ = nullptr;
         wrong_ = say_ = nullptr;
@@ -166,7 +169,7 @@ private:
         name(next_, page_ == Page::Check ? "Erase and install" : "Next");
         next_->setBackgroundColor(page_ == Page::Check ? ThemeRole::DangerFill : ThemeRole::AccentFill);
         next_->setColor(page_ == Page::Check ? ThemeRole::OnDanger : ThemeRole::OnAccent);
-        back_->setVisibility(installer::canGoBack(page_));
+        back_->setVisibility(first_ ? installer::firstBack(page_) != page_ && !starting_ : installer::canGoBack(page_));
         switch (page_) {
         case Page::Start:      startPage(); break;
         case Page::Disk:       diskPage(); break;
@@ -187,7 +190,7 @@ private:
 
     void speak() {
         Translator::global().loadFromText(words_[language_]);
-        XApplication::setTitle(tr("Install FreeBSD-X"));
+        XApplication::setTitle(tr(titleNow(Page::Start)));
         name(back_, "Back");
         show();
     }
@@ -195,7 +198,8 @@ private:
     // Next only when the page is answered; what's missing is said on the page.
     void enable() {
         bool ok = true;
-        if (page_ == Page::Start) ok = can_install_;
+        if (page_ == Page::Start) ok = first_ || can_install_;
+        if (first_ && page_ == Page::Zone) ok = !starting_;
         if (page_ == Page::Disk) ok = chosen() != nullptr && diskWrong().empty();
         if (page_ == Page::You) ok = youWrong().empty();
         if (page_ == Page::Check) ok = sure_ && !starting_;
@@ -206,7 +210,8 @@ private:
     void forward() {
         if (next_->isDisabled()) return;
         if (page_ == Page::Check) { install(); return; }
-        go(installer::next(page_));
+        if (first_ && page_ == Page::Zone) { setUp(); return; }
+        go(first_ ? installer::firstNext(page_) : installer::next(page_));
     }
 
     void add(W w) { body_->addChild(std::move(w)); }
@@ -233,7 +238,8 @@ private:
 
     // ── 1: The language and the keys ─────────────────────────────────────────
     void startPage() {
-        if (looked_ && !can_install_ && !bios_) {
+        if (first_) say("This computer has no accounts yet. A few questions, and it's ready.");
+        else if (looked_ && !can_install_ && !bios_) {
             say("This is an installed system, not the live USB stick, so there's nothing to install from here.", false);
             say("Start the computer from the FreeBSD-X USB stick, and open this again.");
             return;
@@ -242,7 +248,7 @@ private:
             say("This computer can't be installed on yet: it starts with a BIOS, and FreeBSD-X installs only where UEFI starts the computer.", false);
             say("You can go on trying FreeBSD-X from the stick. If the computer's setup has a choice between UEFI and Legacy (or CSM), "
                 "choose UEFI, and start from the stick again.");
-        } else {
+        } else if (!first_) {
             say("This puts FreeBSD-X on this computer. It needs no internet, "
                 "and changes nothing until you've seen everything on one page and said yes.");
         }
@@ -386,7 +392,7 @@ private:
         add(setting("This computer's name", text(tr("How others on the network see it"), TextRole::Body, true), host_));
         auto root = std::make_shared<SwitchWidget>(root_password_, [this](bool on) { root_password_ = on; });
         root->setAccessibilityLabel(tr("The same password for root"));
-        add(setting("The same password for root", text(tr("Off: root can't sign in. You can still do everything with your own password."), TextRole::Body, true), root));
+        if (!first_) add(setting("The same password for root", text(tr("Off: root can't sign in. You can still do everything with your own password."), TextRole::Body, true), root));
         wrong_ = text(tr(youWrong()), TextRole::Body, true);
         add(wrong_);
         focus_ = full_;
@@ -430,6 +436,11 @@ private:
         for (const auto& l : wrapped(trf("Its clock says {0} now. Tick this only if that is the time where you are. Where Windows is installed, it's found by itself.", {now})))
             why->addChild(text(l, TextRole::Body, true));
         add(setting("The computer's own clock keeps local time", why, local));
+        if (first_) {
+            wrong_ = text(tr(start_error_), TextRole::Body);
+            wrong_->setColor(ThemeRole::Danger);
+            add(wrong_);
+        }
         showZones();
         focus_ = find_;
     }
@@ -492,19 +503,35 @@ private:
     static void wipe(std::string& s) { ::explicit_bzero(s.data(), s.size()); s.clear(); }
     void forgetPasswords() { wipe(password_); wipe(password_again_); wipe(disk_pass_); wipe(disk_again_); }
 
-    void install() {
+    installer::Choices person() const {
         installer::Choices c;
-        c.disk = disk_;
         c.login = login_name_;
         c.full_name = full_name_;
         c.password_hash = hashed(password_);
-        c.root_password = root_password_;
         c.hostname = hostname_;
         const auto& k = welcome::kLayouts[layout_];
         c.keyboard = std::string(k.code) + (*k.variant ? ":" : "") + k.variant;
         c.locale = kLanguages[language_].locale;
         c.timezone = zone_;
         c.clock_local = clock_local_;
+        return c;
+    }
+    void setUp() {
+        starting_ = true;                                   // (once, however often it's pressed)
+        start_error_.clear();
+        enable();
+        service_->firstPerson(person(), [this](const std::string& why) {
+            starting_ = false;
+            start_error_ = why;
+            if (!why.empty()) { show(); return; }
+            forgetPasswords();
+            go(Page::Done);
+        });
+    }
+    void install() {
+        installer::Choices c = person();
+        c.disk = disk_;
+        c.root_password = root_password_;
         if (encrypt_) c.disk_password = disk_pass_;
         starting_ = true;                                   // (once, however often it's pressed)
         enable();
@@ -622,6 +649,12 @@ private:
     }
 
     void donePage() {
+        if (first_) {
+            say("Sign in with the password you chose.", false);
+            name(next_, "Sign in");
+            next_->setOnPressed([this] { if (!gone_) { gone_ = true; service_->toSignIn(); } });
+            return;
+        }
         say("Take the USB stick out, and restart. The computer then starts FreeBSD-X from its own disk, "
             "and you sign in with the password you chose.", false);
         if (encrypt_) say("First it asks for the disk's password: \"GELI Passphrase\". Type it and press Enter.", false);
@@ -629,6 +662,8 @@ private:
         next_->setOnPressed([this] { service_->restart(); });
     }
 
+    const bool first_;
+    bool gone_ = false;
     std::unique_ptr<installer::Service> service_;
     Page page_ = Page::Start;
     bool looked_ = false, can_install_ = false, bios_ = false, sure_ = false, starting_ = false, asking_ = false, waiting_ = false, details_ = false;
@@ -656,8 +691,13 @@ private:
 
 }  // namespace
 
-int main() {
-    static App app;
+int main(int argc, char** argv) {
+    const bool first = argc > 1 && std::string_view(argv[1]) == "--new-computer";
+    static App app(first);
     const auto root = app.build();
+    if (first) {                                                // (all of the screen; in the sandbox all the same)
+        XApplication::sandboxShell();
+        return XApplication::Run(root, "/tmp/freebsdx.sock", false, true, [](XBusClient& bus) { app.start(bus); });
+    }
     return XApplication::Run(root, "/tmp/freebsdx.sock", true, false, [](XBusClient& bus) { app.start(bus); });
 }

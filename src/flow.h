@@ -20,6 +20,14 @@ inline bool canGoBack(Page p) noexcept { return p > Page::Start && p < Page::Ins
 inline Page back(Page p) noexcept { return canGoBack(p) ? kPages[static_cast<size_t>(p) - 1] : p; }
 inline int stepOf(Page p) noexcept { return p < Page::Installing ? static_cast<int>(p) + 1 : 0; }
 
+// The first start of a computer that nobody uses: the questions about the person alone.
+inline constexpr std::array kFirstPages = {Page::Start, Page::You, Page::Zone, Page::Done};
+inline Page firstNext(Page p) noexcept { return p == Page::Start ? Page::You : p == Page::You ? Page::Zone : Page::Done; }
+inline Page firstBack(Page p) noexcept { return p == Page::Zone ? Page::You : p == Page::You ? Page::Start : p; }
+inline int firstStepOf(Page p) noexcept { return p == Page::Start ? 1 : p == Page::You ? 2 : p == Page::Zone ? 3 : 0; }
+inline constexpr int kFirstSteps = 3;
+inline const char* firstTitleOf(Page p) noexcept { return p == Page::Start ? "Welcome to FreeBSD-X" : p == Page::You ? "Who will use it?" : p == Page::Zone ? "Where are you?" : "It's ready"; }
+
 inline const char* titleOf(Page p) noexcept {
     switch (p) {
     case Page::Start:      return "Install FreeBSD-X";

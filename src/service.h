@@ -42,6 +42,10 @@ public:
     virtual void disks(std::function<void(Can, std::vector<Disk>)> then) = 0;
     // "" once it has started, or why it didn't.
     virtual void start(const Choices& c, std::function<void(std::string)> then) = 0;
+    // The first start of a computer nobody uses: the person of `c`; then on to the sign-in screen.
+    virtual void asSignInScreen() = 0;
+    virtual void firstPerson(const Choices& c, std::function<void(std::string)> then) = 0;
+    virtual void toSignIn() = 0;
     virtual void progress(std::function<void(Progress)> then) = 0;
     // The last lines of what was done, `most` of them.
     virtual void log(int most, std::function<void(std::vector<std::string>)> then) = 0;
