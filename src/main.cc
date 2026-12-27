@@ -132,6 +132,13 @@ public:
         if (!first_) service_->progress([this](const installer::Progress& p) {    // (closed while it was going)
             if (p.state == installer::Progress::State::Running) { progress_ = p; go(Page::Installing); }
         });
+        XApplication::setOnEscape([this] {                     // Back; or, asked whether to stop, no
+            if (asking_) { asking_ = false; show(); return true; }
+            if (!back_->isVisible() || !back_->onPressed()) return false;
+            const auto back = back_->onPressed();              // (its own: the page made anew gives it another)
+            back();
+            return true;
+        });
         XApplication::setOnFrame([this] { tick(); });
     }
 
