@@ -331,6 +331,7 @@ private:
             b->setBorderRadius(radius::card);
             b->setBackgroundColor(picked ? ThemeRole::AccentSubtle : ThemeRole::Surface);
             b->setDisabled(!can);
+            b->setKey("disk:" + d.name);                             // (chosen, it's called something else: the keyboard stays on it)
             b->setAccessibilityLabel(called(d) + ", " + installer::sizeShown(d.bytes) + (serial.empty() ? "" : ", " + serial) + (can ? picked ? ", " + tr("chosen") : "" : ", " + tr(d.why_not)));
             add(b);
         }
@@ -366,7 +367,8 @@ private:
         f->setFixedSize(300, 36);
         boxed(*f);
         f->setOnChanged([this, &keep](const std::string& s) { keep = s; changed(); });
-        f->setOnSubmit([this](const std::string&) { XApplication::post([this] { forward(); }); });
+        // (Enter: on to the next page, or with something missing to the next field.)
+        f->setOnSubmit([this](const std::string&) { XApplication::post([this] { if (next_->isDisabled()) XApplication::moveFocus(true); else forward(); }); });
         return f;
     }
     std::string youWrong() const {
@@ -421,7 +423,9 @@ private:
         find_->setBackgroundColor(ThemeRole::Surface);         // (this one is on the window itself)
         find_->setOnChanged([this](const std::string&) { showZones(); });
         find_->setOnSubmit([this](const std::string&) {
-            if (!found_.empty()) { zone_ = zones_[found_[0]].id; zone_chosen_ = true; showZones(); }
+            // (With nothing typed the first one is only the first of all there are: the zone stays.)
+            if (find_->text().empty()) XApplication::post([this] { forward(); });
+            else if (!found_.empty()) { zone_ = zones_[found_[0]].id; zone_chosen_ = true; showZones(); }
         });
         add(row({find_, push()}));
         zone_list_ = std::make_shared<ListViewWidget>();
