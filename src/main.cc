@@ -662,7 +662,11 @@ private:
             next_->setOnPressed([this] { if (!gone_) { gone_ = true; service_->toSignIn(); } });
             return;
         }
-        say("Take the USB stick out, and restart. The computer then starts FreeBSD-X from its own disk, "
+        if (disk_.usb()) {
+            say("FreeBSD-X is on the USB drive now. Restart, take the stick out but leave the drive in, and open the "
+                "computer's start menu with its key (often Esc, F2, F9 or F12). Choose the drive there.", false);
+            say("Without the drive, or if you choose nothing, the computer starts what it did before.", false);
+        } else say("Take the USB stick out, and restart. The computer then starts FreeBSD-X from its own disk, "
             "and you sign in with the password you chose.", false);
         if (encrypt_) say("First it asks for the disk's password: \"GELI Passphrase\". Type it and press Enter.", false);
         name(next_, "Restart now");

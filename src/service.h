@@ -15,6 +15,9 @@ struct Disk {
     std::string name, model, why_not;     // why it can't be chosen ("" if it can)
     uint64_t bytes = 0;
     std::string serial;                   // "" if it has none
+    // A USB drive, by its name: the system on it is for taking along, and the computer it's plugged
+    // into goes on starting its own.
+    bool usb() const { return name.starts_with("da"); }
     bool operator==(const Disk&) const = default;
     // The same one still, not another in its place?
     bool is(const Disk& o) const { return name == o.name && bytes == o.bytes && model == o.model && serial == o.serial; }
