@@ -88,7 +88,8 @@ public:
     // first: nobody uses this computer yet, and this is in the sign-in screen's place.
     explicit App(bool first) : first_(first) {
         std::ifstream f("/usr/share/zoneinfo/zone1970.tab");       // (before the sandbox)
-        zones_ = settings::zonesFrom(std::string(std::istreambuf_iterator<char>(f), {}));
+        std::ifstream countries("/usr/share/misc/iso3166");
+        zones_ = settings::zonesFrom(std::string(std::istreambuf_iterator<char>(f), {}), std::string(std::istreambuf_iterator<char>(countries), {}));
         const char* own = std::getenv("FBX_LOCALE_DIR");
         for (size_t i = 0; i < std::size(kLanguages); ++i) {
             const std::string lang = std::string(kLanguages[i].locale).substr(0, 2);
@@ -389,8 +390,10 @@ private:
     }
     void youPage() {
         full_ = field("Your name", full_name_, full_name_);
+        // (With the sign-in name emptied, it follows again: emptying it alone brings nothing back.)
+        full_->setOnChanged([this](const std::string& s) { if (login_name_.empty()) own_login_ = false; full_name_ = s; changed(); });
         login_ = field("Sign-in name", login_name_, login_name_);
-        login_->setOnChanged([this](const std::string& s) { own_login_ = !s.empty(); login_name_ = s; changed(); });
+        login_->setOnChanged([this](const std::string& s) { own_login_ = true; login_name_ = s; changed(); });
         pass_ = field("Password", password_, password_, true);
         again_ = field("Password again", password_again_, password_again_, true);
         host_ = field("This computer's name", hostname_, hostname_);
@@ -421,7 +424,12 @@ private:
         find_->setFixedSize(380, 36);
         boxed(*find_);
         find_->setBackgroundColor(ThemeRole::Surface);         // (this one is on the window itself)
-        find_->setOnChanged([this](const std::string&) { showZones(); });
+        // The likeliest is chosen as it's typed, and said above: Next goes on with it.
+        find_->setOnChanged([this](const std::string& typed) {
+            found_ = settings::zonesLike(zones_, typed);
+            if (typed.find_first_not_of(' ') != typed.npos && !found_.empty()) { zone_ = zones_[found_[0]].id; zone_chosen_ = true; }
+            showZones();
+        });
         find_->setOnSubmit([this](const std::string&) {
             // (With nothing typed the first one is only the first of all there are: the zone stays.)
             if (find_->text().empty()) XApplication::post([this] { forward(); });
@@ -456,7 +464,9 @@ private:
         focus_ = find_;
     }
     void sayZone() {
-        say_->setText(trf("The clock will show the time in {0}.", {city()}));
+        std::string say = trf("The clock will show the time in {0}.", {city()});
+        if (found_.empty()) say = trf("Nothing found for “{0}”.", {find_->text()}) + " " + say;
+        say_->setText(say);
         XApplication::requestFrame();
     }
     void showZones() {
@@ -465,7 +475,7 @@ private:
         size_t now = ListViewWidget::kNone;
         for (const size_t z : found_) {
             if (zones_[z].id == zone_) now = rows.size();
-            rows.push_back({.text = zones_[z].city, .detail = zones_[z].region});
+            rows.push_back({.text = zones_[z].city, .detail = zones_[z].where()});
         }
         zone_list_->setRows(std::move(rows));
         if (now != ListViewWidget::kNone) zone_list_->show(now);
